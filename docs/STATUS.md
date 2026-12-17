@@ -54,7 +54,14 @@
   login link `<server origin>/#token=<token>`) and shows whether URL, token and consent are set. It reads nothing from
   the server, shows no goals, never displays or logs the token, and can be hidden ("Show side panel"). It does not
   change the pure-sender rule.
-- `./gradlew --no-daemon clean build` passes on JDK 11: 241 unit tests, 0 failures, no javac warnings.
+- `./gradlew --no-daemon clean build` passes on JDK 11: 246 unit tests, 0 failures, no javac warnings (2026-12-17).
+- **Group name only for group ironmen (2026-12-17, owner report: mains and alts on the same Jagex account ended up
+  in the group), built and unit-tested, not yet run in the game.** `account.group` is sent only while the account
+  type is `GROUP_IRONMAN`, `HARDCORE_GROUP_IRONMAN` or `UNRANKED_GROUP_IRONMAN` (`SessionTracker.groupFor`), also
+  when the client still holds group ironman clan data from a character logged in before; a change to a type that is
+  not a group type drops it; a different account hash never inherits the previous group. Needs the owner's in-game
+  check (checklist item 34): log in on the group ironman (group shown), then on a non-group alt on the same client
+  right after (no group).
 - **Slayer hub fields (2026-11-19, branch `slayer-hub`, merged into main; deploy the server first, its schema migration 18), built and unit-tested, not yet run in the game.** `slayer`
   carries `blockedByMaster` (every master's block list, 7th diary slot included) and `stored` (the Task Storage slot,
   captured while the Rewards > Tasks tab is drawn; `null` when seen empty), and `blocked` uses Turael's list for
@@ -257,8 +264,10 @@ ten minutes cover the most. "Look at" names the class to check when it is wrong.
 33. [ ] **Tears of Guthix.** Talk to Juna and play: `timers` entry tears_of_guthix GROWING with readyAt 00:00 UTC seven
     days after the visit day; before any visit seen: UNKNOWN. Look at `timers/TimersCollector`.
 34. [ ] **Group name (group ironman).** Requests carry `account.group` with the group's name within a few ticks of
-    login (the first request may lack it); no second `login`; players without a group have no `group`. Look at
-    `SessionTracker.readGroup`.
+    login (the first request may lack it); no second `login`; players without a group have no `group`.
+    **Non-group characters (2026-12-17):** log in on the group ironman (group shown), log out, then log in right
+    after on a main or alt that is not a group ironman on the same client: its requests carry no `account.group`.
+    Look at `SessionTracker.readGroup` / `groupFor`.
 35. [ ] **Loot history import.** ~10 s after login: one `loot_history` with the sources and totals the Loot
     Tracker panel shows (kills, items); PvP sources merged as "Player"; after a kill, a new snapshot within a few
     minutes of RuneLite's config sync (or at logout). Log line "loot history with N sources, B bytes".

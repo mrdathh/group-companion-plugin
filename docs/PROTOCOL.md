@@ -1,4 +1,4 @@
-Protocol v1, plugin 0.1.0, snapshot of 2026-11-15 (updated for storages, deposit box, loadouts, diary tasks, CA tasks, slayer detail, kingdom, Tears of Guthix, loot history limits, collection log summary, name-only `clog_item`, loadout limits, `status.activity`, `clog_page`, the kingdom's stored resources and choices, joining with a join code, and `slayer.blockedByMaster` / `slayer.stored`, 2026-11-19). The source of truth is the group-companion-server project's `docs/PROTOCOL.md` and `shared/protocol.ts`; this file is the plugin's half as built, and must be kept in step with them.
+Protocol v1, plugin 0.1.0, snapshot of 2026-11-15 (updated for storages, deposit box, loadouts, diary tasks, CA tasks, slayer detail, kingdom, Tears of Guthix, loot history limits, collection log summary, name-only `clog_item`, loadout limits, `status.activity`, `clog_page`, the kingdom's stored resources and choices, joining with a join code, and `slayer.blockedByMaster` / `slayer.stored`, 2026-11-19; `account.group` only for group ironman account types, 2026-12-17). The source of truth is the group-companion-server project's `docs/PROTOCOL.md` and `shared/protocol.ts`; this file is the plugin's half as built, and must be kept in step with them.
 
 # Group Companion plugin → server protocol
 
@@ -24,13 +24,13 @@ The server's owner can set one join code (server CLI `join-code`). With an empty
     "rsn": "<player name>",
     "type": "NORMAL | IRONMAN | HARDCORE_IRONMAN | ULTIMATE_IRONMAN | GROUP_IRONMAN | HARDCORE_GROUP_IRONMAN | UNRANKED_GROUP_IRONMAN",
     "world": 302,
-    "group": "<group ironman group name>"   // only when in a group ironman group
+    "group": "<group ironman group name>"   // only while type is GROUP_IRONMAN, HARDCORE_GROUP_IRONMAN or UNRANKED_GROUP_IRONMAN
   },
   "events": [ /* IngestEvent; empty = heartbeat */ ]
 }
 ```
 
-`account.group` is the group ironman group's name from `client.getClanSettings(ClanID.GROUP_IRONMAN)` (or that clan's channel). The game sends it a few ticks after login, so the first requests may lack it; it is added as soon as it is known, without a second `login`. Nothing about other group members is sent.
+`account.group` (the group's name, from the game's group ironman clan settings: `client.getClanSettings(ClanID.GROUP_IRONMAN)`, or that clan's channel) is sent on every request only while the account type is `GROUP_IRONMAN`, `HARDCORE_GROUP_IRONMAN` or `UNRANKED_GROUP_IRONMAN`; never for other account types. The name can be missing from the first requests after login (the game sends it a few seconds later); the server keeps the stored name then. It is added as soon as it is known, without a second `login`. When the account type changes to a type that is not a group type during a session, the following requests carry no `account.group`; a different character (account hash) never inherits the previous character's group. Nothing about other group members is sent.
 
 Every event: `{ "id": "<UUID>", "type": "<type>", "at": "<ISO-8601 UTC with milliseconds, e.g. 2026-11-14T16:20:00.123Z>", "data": { ... } }`.
 

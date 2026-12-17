@@ -166,7 +166,8 @@ public class SessionTracker
 		awaitingLogin = false;
 
 		boolean allowed = isAllowedWorld(client.getWorldType());
-		AccountRef next = new AccountRef(Long.toString(hash), local.getName(), readAccountType(), client.getWorld(), readGroup());
+		String type = readAccountType();
+		AccountRef next = new AccountRef(Long.toString(hash), local.getName(), type, client.getWorld(), groupFor(type, readGroup()));
 		AccountRef current = account;
 		if (current != null && (!allowed || !current.getHash().equals(next.getHash())))
 		{
@@ -184,9 +185,11 @@ public class SessionTracker
 		}
 		else
 		{
+			// Same account (hash) as the running session, e.g. a hop: keep a known group name while the clan data
+			// is briefly absent, but only while the account is still a group ironman.
 			if (next.getGroup() == null && current.getGroup() != null)
 			{
-				next = next.withGroup(current.getGroup());
+				next = next.withGroup(groupFor(next.getType(), current.getGroup()));
 			}
 		}
 		if (current != null && !current.equals(next))
@@ -215,7 +218,25 @@ public class SessionTracker
 		return name == null || name.trim().isEmpty() ? null : Text.removeTags(name).trim();
 	}
 
-	/** Add, change or drop the group name of the running session when the game's value differs (client thread). */
+	/** Whether the protocol account type is one of the group ironman types. */
+	static boolean isGroupType(String accountType)
+	{
+		return "GROUP_IRONMAN".equals(accountType)
+			|| "HARDCORE_GROUP_IRONMAN".equals(accountType)
+			|| "UNRANKED_GROUP_IRONMAN".equals(accountType);
+	}
+
+	/**
+	 * The {@code account.group} to send: the clan's group name only while the account type is a group ironman
+	 * type, else null. The client can still hold group ironman clan data from a previous character logged in on
+	 * the same client, so the clan name alone never decides it.
+	 */
+	static String groupFor(String accountType, String clanName)
+	{
+		return isGroupType(accountType) ? clanName : null;
+	}
+
+	/** Add or change the group name of the running session when the game's value differs (client thread). */
 	public void refreshGroup()
 	{
 		AccountRef a = account;
@@ -223,8 +244,9 @@ public class SessionTracker
 		{
 			return;
 		}
-		String group = readGroup();
+		String group = groupFor(a.getType(), readGroup());
 		// Only add or change: the clan data can be briefly absent (e.g. while loading), which must not drop it.
+		// Dropping happens when the account type stops being a group type (refreshAccountType).
 		if (group != null && !group.equals(a.getGroup()))
 		{
 			account = a.withGroup(group);
@@ -232,7 +254,11 @@ public class SessionTracker
 		}
 	}
 
-	/** The account type varbit changed (e.g. a hardcore ironman died). */
+	/**
+	 * The account type varbit changed (e.g. a hardcore ironman died, or the player left the group). A change to a
+	 * type that is not a group type drops the group name; a change to a group type gets it from
+	 * {@link #refreshGroup()} on the next tick.
+	 */
 	public void refreshAccountType()
 	{
 		AccountRef a = account;
@@ -241,7 +267,7 @@ public class SessionTracker
 			String type = readAccountType();
 			if (!type.equals(a.getType()))
 			{
-				account = new AccountRef(a.getHash(), a.getRsn(), type, a.getWorld(), a.getGroup());
+				account = new AccountRef(a.getHash(), a.getRsn(), type, a.getWorld(), groupFor(type, a.getGroup()));
 				sender.setOnlineAccount(account);
 			}
 		}
